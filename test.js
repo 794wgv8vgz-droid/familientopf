@@ -34,3 +34,9 @@ for(const[i]of GUESS)if(!ING[i])throw'GUESS '+i;console.log('Kassenbon ok')}
 const en=KOCHBUCH.filter(k=>/(?<!\p{L})(the|and|with|until|cups?|tbsp|tsp|minutes|hours?|servings?)(?!\p{L})/iu.test([k[1],...k[4],...k[5],...k[6]].join(' ')));if(en.length||KOCHBUCH.length!==446)throw'englisch '+en.map(k=>k[0]);
 for(const r of REC)for(const s of r.steps)for(const[w,i]of[['Mehl','mehl'],['Butter','butter'],['Rahm','sahne'],['Milch','milch'],['Paniermehl','paniermehl'],['Eier','ei'],['Sojasauce','sojasauce']])if(r.id.startsWith('kn')||w==='Mehl'||w==='Butter')if(new RegExp('(?<!\\p{L})'+w+'(?!\\p{L})','u').test(s)&&![...r.base,...r.ex].some(b=>b[0]===i)&&!r.opts.includes(i))throw w+' fehlt in den Zutaten: '+r.id;
 console.log('Kochbuch ok, Frühstück',REC.filter(r=>r.f).length)}
+// Reste: Abgleich mit Hand gerechnet; Planen mit Resten wirft weniger weg; Ablaufdatum wird eingehalten
+{const one=[{id:'a',name:'A',diet:'alles',size:'M',likes:[],avoid:[]}],mk=(a,d)=>({r:{},base:[['sahne',a]],groups:[{o:'ei',ps:one}],extras:[],ps:one}),it=[{id:'sahne',a:1,price:{q:200,p:2}},{id:'ei',a:1}];
+const a=reste({'0a':mk(50),'2a':mk(100)},it),b=reste({'0a':mk(50),'5a':mk(100)},it);
+if(a.length!==1||a[0].left!==50||a[0].bis!==3||Math.abs(a[0].wert-.5)>1e-9||a[0].uses.length!==2)throw'Reste a '+JSON.stringify(a);if(b.filter(x=>x.left).length!==2)throw'Reste b';
+const w=z=>{let s=0;for(let i=0;i<8;i++){const d=derive(generate(null,fam,{...set,reste:z}),fam,set);s+=restWert(d,shop(need(d),set))}return s/8},ohne=w(false),mit=w(true);console.log('Reste CHF ohne/mit',ohne.toFixed(1),mit.toFixed(1));if(mit>ohne*.7)throw'Reste werden nicht vermieden';
+let ok=0;for(let i=0;i<10;i++){const d=derive(generate(null,fam,{...set,weg:{lauch:2,kokosmilch:4}}),fam,set);if(wegAm(d,'lauch',2)&&wegAm(d,'kokosmilch',4))ok++}console.log('Ablaufdatum eingehalten',ok+'/10');if(ok<10)throw'Ablaufdatum'}
