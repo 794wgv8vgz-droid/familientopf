@@ -1,4 +1,4 @@
-const fs=require('fs');eval(fs.readFileSync('data.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('recipes2.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('recipes3.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('recipes4.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('prices.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('naehrwerte.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('logic.js','utf8').replace(/^const /gm,'var '));
+const fs=require('fs');eval(fs.readFileSync('data.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('recipes4.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('prices.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('naehrwerte.js','utf8').replace(/^const /gm,'var ')+fs.readFileSync('logic.js','utf8').replace(/^const /gm,'var '));
 for(const r of REC){for(const[a,am]of[...r.base,...r.ex])if(!ING[a])throw r.id+a;for(const o of r.opts)if(!PRO[o]||!ING[o])throw r.id+o;if(r.core&&!r.base.some(b=>b[0]==r.core))throw'core '+r.id}
 const rnd=a=>a[Math.random()*a.length|0];let bad=0,fail=0,N=300,empty=0,sl=0;
 for(let i=0;i<N;i++){const ps=[...Array(1+Math.random()*6|0)].map((_,j)=>({id:'p'+j,name:'P'+j,diet:rnd(Object.keys(DIETS)),size:rnd(['S','M','L']),avoid:Object.keys(AVOID).filter(()=>Math.random()<.08),likes:Object.keys(LIKES).filter(()=>Math.random()<.3),no:Object.keys(ING).filter(()=>Math.random()<.01)}));
@@ -28,3 +28,9 @@ eq(a.map(r=>[r.n,r.p,r.d,!!r.ak,r.kg]),[['M-Budget Penne 1kg',1.2,'2026-12-24',f
 eq(b.map(r=>[r.n,r.p,r.d,r.kg]),[['Naturaplan Bio Tofu 260g',3.65,'2026-12-23',false],['Rispentomaten',3.9,'2026-12-23',true],['Prix Garantie Feta',3.05,'2026-12-23',false]]);
 eq([guessIng('M-Budget Penne 1kg'),packSize('M-Budget Penne 1kg','penne'),guessIng('Kichererbsen'),guessIng('Eier 10 Stück'),packSize('Eier 10 Stück','ei'),packSize('Feta','feta'),guessIng('Zahnpasta')],['penne',1000,'kichererbsen','ei',10,'','']);
 for(const[i]of GUESS)if(!ING[i])throw'GUESS '+i;console.log('Kassenbon ok')}
+
+// Kochbuch: jedes Gericht im Plan hat ein Rezept, nichts mehr auf Englisch, genug Auswahl beim Frühstück
+{eval(fs.readFileSync('kochbuch.js','utf8').replace(/^const /gm,'var '));const ks=new Set(KOCHBUCH.map(k=>k[0]));for(const r of REC)if(!ks.has(KB_ID[r.id]))throw'ohne Rezept '+r.id;
+const en=KOCHBUCH.filter(k=>/(?<!\p{L})(the|and|with|until|cups?|tbsp|tsp|minutes|hours?|servings?)(?!\p{L})/iu.test([k[1],...k[4],...k[5],...k[6]].join(' ')));if(en.length||KOCHBUCH.length!==446)throw'englisch '+en.map(k=>k[0]);
+for(const r of REC)for(const s of r.steps)if(/\b(Mehl|Butter)\b/.test(s))throw'Mehl/Butter fehlt in den Zutaten: '+r.id;
+console.log('Kochbuch ok, Frühstück',REC.filter(r=>r.f).length)}

@@ -35,13 +35,14 @@ function solve(r,ps,used={},maxVar=3){
   const carbLike=ps.filter(p=>(p.likes||[]).includes(r.carb)).length;
   const x={r,base,swaps,groups,extras,ps,score:(best.s+carbLike*1.2)/ps.length};x.hit=1;if(ps.some(p=>goalsOf(p).length)){x.hit=hitShare(x);x.score+=6*x.hit}return x;
 }
-const sum=ps=>ps.reduce((a,p)=>a+(SIZE[p.size]||1),0);
+// por = Portionen für diese Person: 1 beim Essen, dazu was sie für morgen mitnimmt
+const size=p=>(SIZE[p.size]||1)*(p.por??1);
+const sum=ps=>ps.reduce((a,p)=>a+size(p),0);
 // Portion nach Ziel: bei Protein mehr Einlage, bei wenig Kalorien oder Kohlenhydraten weniger Sättigungsbeilage und mehr Gemüse
 const STARCH=new Set('reis risotto spaghetti penne gfpasta mie reisnudeln gnocchi couscous polenta kartoffeln suesskartoffel wraps fladenbrot brot pizzateig hoernli spaetzli lasagne gerste bulgur quinoa roesti blaetterteig haferflocken cornflakes'.split(' '));
 const baseF=(p,id)=>{const z=goalsOf(p);return STARCH.has(id)?(z.includes('carb')?.35:z.includes('leicht')?.7:z.includes('protein')?.8:1):VEG.includes(id)&&(z.includes('carb')||z.includes('leicht'))?1.3:1};
 const optF=p=>{const z=goalsOf(p);return z.includes('protein')?1.5:z.includes('carb')?1.25:1};
 const oilF=p=>goalsOf(p).includes('leicht')?.5:1;
-const size=p=>SIZE[p.size]||1;
 const baseA=(x,id,a)=>a*x.ps.reduce((s,p)=>s+size(p)*baseF(p,id),0),optA=g=>PRO[g.o][0]*g.ps.reduce((s,p)=>s+size(p)*optF(p),0);
 function amounts(x){const m={};const add=(id,a)=>m[id]=(m[id]||0)+a;
   x.base.forEach(([id,a])=>add(id,baseA(x,id,a)));x.groups.forEach(g=>add(g.o,optA(g)));x.extras.forEach(e=>add(e.id,e.amt*sum(e.ps)));return m}
@@ -59,7 +60,7 @@ function goalPref(p,o){let v=0;const f=ING[o].u==='Stück'?PRO[o][0]:PRO[o][0]/1
 // Wer isst wann: meals = {f:[Tage], m:[Tage], a:[Tage]}; ältere Profile hatten nur days
 const att=(p,k)=>(p.meals?p.meals[k[1]]||[]:k[1]==='a'?p.days||[0,1,2,3,4,5,6]:[]).includes(+k[0]);
 const recsFor=k=>REC.filter(r=>!!r.f===(k[1]==='f'));
-const eaters=(people,k,slot)=>people.filter(p=>att(p,k)&&!(slot?.out||[]).includes(p.id));
+const eaters=(people,k,slot)=>people.flatMap(p=>{const da=att(p,k)&&!(slot?.out||[]).includes(p.id),m=slot?.mit?.[p.id]||0;return m?[{...p,por:da+m,nimmt:m,da}]:da?[p]:[]});
 const slotKeys=people=>[0,1,2,3,4,5,6].flatMap(d=>['f','m','a'].map(m=>d+m)).filter(k=>people.some(p=>att(p,k)));
 function derive(plan,people,set){const used={},out={};
   for(const k of slotKeys(people)){const s=plan?.slots?.[k],ps=eaters(people,k,s),r=s&&REC.find(r=>r.id===s.r);
@@ -90,14 +91,14 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
   keys.forEach(k=>{const c=choices(k,old,people,set);const m=timeFor(set,k),q=m?c.filter(x=>x.r.t<=m):c,f=Math.min(...c.map(x=>x.r.t));const t=q.length?q:c.filter(x=>x.r.t===f);const top=Math.max(...t.map(x=>x.hit));feas[k]=t.filter(x=>x.hit>=top-.001);
     // bei sehr wenigen Treffern die nächstbesten dazu, damit nicht jeden Tag dasselbe kommt
     if(feas[k].length<8)feas[k]=[...t].sort((a,b)=>b.hit-a.hit||b.score-a.score).slice(0,8)});
-  for(let t=0;t<(only?1:40);t++){const slots={},taken=new Set();let score=0,last=null,cu={};
+  for(let t=0;t<(only?1:set.budget?160:40);t++){const slots={},taken=new Set();let score=0,last=null,cu={};
     const keep=k=>old?.slots?.[k]&&(only?k!==only:old.slots[k].lock);
     keys.forEach(k=>{if(keep(k))taken.add(old.slots[k].r)});if(only&&old?.slots?.[only])taken.add(old.slots[only].r);
     for(const k of keys){const o=old?.slots?.[k];
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);continue}
-      let b=null,bs=-1e9;for(const x of feas[k]){const v=x.score+Math.random()*2-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5;if(v>bs){bs=v;b=x}}
-      slots[k]={r:b?b.r.id:null,out:o?.out||[]};if(b){score+=bs;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
-    const p={slots};if(set.budget){const c=shop(need(derive(p,people,set)),set).reduce((a,i)=>a+i.c,0);score-=Math.max(0,c-set.budget)*.6}
+      let b=null,bs=-1e9;for(const x of feas[k]){const v=x.score+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5;if(v>bs){bs=v;b=x}}
+      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{})};if(b){score+=bs;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
+    const p={slots};if(set.budget){const c=shop(need(derive(p,people,set)),set).reduce((a,i)=>a+i.c,0);score-=Math.max(0,c-set.budget)*2.5}
     if(!best||score>best.score)best={p,score}}
   return best.p}
 
