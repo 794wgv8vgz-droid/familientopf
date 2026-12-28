@@ -105,10 +105,27 @@ schinken|Hinterschinken|g|150|Packung|0|110|fleisch schwein|K
 hummus|Hummus|g|200|Becher|0|260|huelsen sesam|K
 cervelat|Cervelat|g|200|Packung|0|270|fleisch schwein rind|F
 dorsch|Dorschfilet|g|400|Packung|0|80|fisch|T
+mehl|Weissmehl|g|1000|Packung|0|345|gluten|V
+paniermehl|Paniermehl|g|400|Packung|0|360|gluten|V
+butter|Butter|g|250|Stück|0|745|milch|K
+rind|Rindsgeschnetzeltes|g|300|Packung|0|125|fleisch rind|F
+schenkel|Pouletschenkel|g|800|Packung|0|140|fleisch huhn|F
+raeucherlachs|Rauchlachs|g|200|Packung|0|180|fisch|K
+fondue|Fondue moitié-moitié|g|800|Packung|0|250|milch kaese|K
+tortelloni|Tortelloni mit Ricotta und Spinat|g|250|Packung|0|220|nudeln gluten ei milch kaese|K
+kuchenteig|Kuchenteig|g|300|Rolle|0|390|gluten milch|K
+broetchen|Hamburgerbrötchen|g|300|Packung|0|270|brot gluten sesam|B
+apfelmus|Apfelmus|g|700|Glas|0|65||V
+fenchel|Fenchel|g|750|Beutel|0|25||G
+orange|Orangen|g|1000|Netz|0|45|zitrus|G
 `.trim().split('\n').map(l=>{const[id,n,u,pack,pn,price,kcal,tags,a,sp]=l.split('|');
 return[id,{id,n,u,pack:+pack,pn,price:+price,kcal:+kcal,tags:tags?tags.split(' '):[],a,sp:!!sp}]}));
 // Einlagen: Menge je normale Portion, Zeichnung, Zubereitung
 const PRO={
+rind:[130,'strips','#8a4a2c','Bei starker Hitze portionenweise 2–3 Minuten braten, dann würzen.'],
+schenkel:[250,'fillet','#d9953f','Würzen und im Ofen bei 200 °C etwa 45 Minuten braten, bis das Fleisch am Knochen nicht mehr rosa ist.'],
+raeucherlachs:[60,'disc','#f58f6c','Erst kurz vor dem Essen darauflegen oder mitbacken.'],
+fondue:[200,'cup','#f6d873','Unter ständigem Rühren langsam schmelzen, nicht stark kochen. Fertiges Fondue enthält meist Wein.'],
 edamame:[110,'balls','#9ccc65','In Salzwasser 4–5 Minuten kochen.'],
 joghurt:[180,'cup','#ffffff','Direkt vor dem Essen dazugeben.'],
 sojajoghurt:[180,'cup','#f6ecd3','Direkt vor dem Essen dazugeben.'],
@@ -149,11 +166,11 @@ reibekaese:[45,'cubes','#f7d25a','Über den eigenen Teil streuen und schmelzen l
 quark:[150,'cup','#ffffff','Direkt vor dem Essen dazugeben.'],
 avocado:[70,'cubes','#a9c46c','In Würfel schneiden und kurz vor dem Essen dazugeben.']};
 // Ersatz, der gleich für alle in den Topf kommt; null = einfach weglassen
-const SUB={spaghetti:['gfpasta'],penne:['gfpasta'],mie:['reisnudeln'],sojasauce:['tamari','kokosamin'],sahne:['reiscuisine'],milch:['reisdrink'],zwiebel:[null],knoblauch:[null],bruehe:[null],lauch:['karotte',null],hoernli:['gfpasta'],erbsen:[...['karotte','zucchini']],bohnen:['brokkoli','zucchini'],randen:['karotte','gurke'],zitrone:[null]};
+const SUB={spaghetti:['gfpasta'],penne:['gfpasta'],mie:['reisnudeln'],sojasauce:['tamari','kokosamin'],sahne:['reiscuisine'],milch:['reisdrink'],zwiebel:[null],knoblauch:[null],bruehe:[null],lauch:['karotte',null],hoernli:['gfpasta'],erbsen:[...['karotte','zucchini']],bohnen:['brokkoli','zucchini'],randen:['karotte','gurke'],zitrone:[null],butter:[null],paniermehl:[null]};
 const VEG=['karotte','zucchini','brokkoli','paprika','tomaten'];
 function mkRec([id,n,t,carb,cui,base,opts,ex,steps,core]){const p=s=>s?s.split(' ').map(x=>{const[a,b]=x.split(':');return[a,+b]}):[];
 return{id,n,t,carb,cui,base:p(base),opts:opts.split(' '),ex:p(ex),steps,core}}
-// Gerichte stehen in recipes4.js
+// Gerichte stehen in recipes4.js und recipes5.js
 const REC=[];
 const DIETS={alles:['Isst alles',[]],pesc:['Pescetarisch',['fleisch']],veg:['Vegetarisch',['fleisch','fisch']],vegan:['Vegan',['fleisch','fisch','milch','ei']]};
 const AVOID={ei:'Eier',milch:'Milchprodukte',gluten:'Gluten',nuss:'Nüsse',soja:'Soja',fisch:'Fisch & Meeresfrüchte',meer:'Nur Garnelen',schwein:'Schwein',rind:'Rind',sesam:'Sesam',sellerie:'Sellerie',huelsen:'Hülsenfrüchte',pilze:'Pilze',zwiebel:'Zwiebeln & Knoblauch',tomate:'Tomaten',paprika:'Peperoni'};

@@ -13,10 +13,11 @@ function solve(r,ps,used={},maxVar=3){
     if(okAll(ps,id)){base.push([id,amt]);continue}
     const why=ps.filter(p=>!okIng(p,id)).map(p=>p.name);
     if(id===r.core)return{fail:id,why};
-    const cand=SUB[id]||(ING[id].a==='G'&&!ING[id].tags.includes('kartoffel')&&ING[id].u==='g'?VEG.filter(v=>!ids.has(v)):[]);
+    // Im Teig ersetzt Apfelmus das Ei (60 g je Ei), sonst gibt es dafür keinen Ersatz
+    const teig=id==='ei'&&ids.has('mehl');const cand=teig?['apfelmus']:SUB[id]||(ING[id].a==='G'&&!ING[id].tags.includes('kartoffel')&&ING[id].u==='g'?VEG.filter(v=>!ids.has(v)):[]);
     const to=cand.find(c=>c===null||okAll(ps,c));
     if(to===undefined)return{fail:id,why};
-    if(to){base.push([to,amt]);ids.add(to)}
+    if(to){base.push([to,teig?amt*60:amt]);ids.add(to)}
     swaps.push({from:id,to,why});
   }
   const can=ps.map(p=>r.opts.filter(o=>okIng(p,o)));
@@ -39,7 +40,7 @@ function solve(r,ps,used={},maxVar=3){
 const size=p=>(SIZE[p.size]||1)*(p.por??1);
 const sum=ps=>ps.reduce((a,p)=>a+size(p),0);
 // Portion nach Ziel: bei Protein mehr Einlage, bei wenig Kalorien oder Kohlenhydraten weniger Sättigungsbeilage und mehr Gemüse
-const STARCH=new Set('reis risotto spaghetti penne gfpasta mie reisnudeln gnocchi couscous polenta kartoffeln suesskartoffel wraps fladenbrot brot pizzateig hoernli spaetzli lasagne gerste bulgur quinoa roesti blaetterteig haferflocken cornflakes'.split(' '));
+const STARCH=new Set('reis risotto spaghetti penne gfpasta mie reisnudeln gnocchi couscous polenta kartoffeln suesskartoffel wraps fladenbrot brot pizzateig hoernli spaetzli lasagne gerste bulgur quinoa roesti blaetterteig kuchenteig mehl broetchen tortelloni haferflocken cornflakes'.split(' '));
 const baseF=(p,id)=>{const z=goalsOf(p);return STARCH.has(id)?(z.includes('carb')?.35:z.includes('leicht')?.7:z.includes('protein')?.8:1):VEG.includes(id)&&(z.includes('carb')||z.includes('leicht'))?1.3:1};
 const optF=p=>{const z=goalsOf(p);return z.includes('protein')?1.5:z.includes('carb')?1.25:1};
 const oilF=p=>goalsOf(p).includes('leicht')?.5:1;
@@ -97,7 +98,7 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
     for(const k of keys){const o=old?.slots?.[k];
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);continue}
       let b=null,bs=-1e9;for(const x of feas[k]){const v=x.score+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5;if(v>bs){bs=v;b=x}}
-      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{})};if(b){score+=bs;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
+      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){score+=bs;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
     const p={slots};if(set.budget){const c=shop(need(derive(p,people,set)),set).reduce((a,i)=>a+i.c,0);score-=Math.max(0,c-set.budget)*2.5}
     if(!best||score>best.score)best={p,score}}
   return best.p}

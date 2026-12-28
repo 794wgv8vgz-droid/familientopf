@@ -1,6 +1,19 @@
 // Nährwerte pro 100 g/ml (bei Eiern und Wraps pro Stück): [kcal, Protein g, Kohlenhydrate g, Fett g, Eintrag in der Datenbank]
 // Quelle: Schweizer Nährwertdatenbank (Bund, naehrwertdaten.ch): Lebensmittel V6.1, Markenprodukte Stand 2018. Ohne Eintragsname: Richtwert.
 const NW={
+mehl:[345,10.5,72,1.1,""],
+paniermehl:[360,12,72,2,""],
+butter:[745,0.6,0.6,82,""],
+rind:[125,22,0,4,""],
+schenkel:[140,13,0,9.5,""],
+raeucherlachs:[180,22,0.5,10,""],
+fondue:[250,14,3,18,""],
+tortelloni:[220,9,32,6,""],
+kuchenteig:[390,6,43,21,""],
+broetchen:[270,8.5,48,4,""],
+apfelmus:[65,0.3,15,0.2,""],
+fenchel:[25,1.5,3,0.3,""],
+orange:[45,0.9,9,0.2,""],
 reis:[356.0, 7.5, 78.6, 1.0, "Reis parboiled, trocken"],
 risotto:[353.0, 7.4, 78.2, 0.9, "Reis poliert, trocken"],
 spaghetti:[353.0, 12.6, 70.5, 1.2, "Teigwaren ohne Ei, trocken"],
