@@ -6,10 +6,12 @@ const okIng=(p,id)=>{if((p.no||[]).includes(id))return false;const b=blocks(p);r
 const okAll=(ps,id)=>ps.every(p=>okIng(p,id));
 function pref(p,o,used){const t=ING[o].tags,l=p.likes||[];return(t.some(x=>l.includes(x))?2:0)+(p.diet==='alles'&&(t.includes('fleisch')||t.includes('fisch'))?.6:0)-.5*(used[o]||0)+goalPref(p,o)}
 // Eine gemeinsame Basis finden und die wenigsten Extra-Pfannen, mit denen alle etwas bekommen
-function solve(r,ps,used={},maxVar=3){
+// p.opt = von Hand gewählte Einlage dieser Person, tau = getauschte Zutaten der gemeinsamen Basis {alt:neu}
+function solve(r,ps,used={},maxVar=3,tau={}){
   if(!ps.length)return null;
   const base=[],swaps=[],ids=new Set(r.base.map(b=>b[0]));
   for(const[id,amt]of r.base){
+    const tz=tau?.[id];if(tz&&ING[tz]&&!ids.has(tz)&&okAll(ps,tz)){base.push([tz,amt]);ids.add(tz);swaps.push({from:id,to:tz,why:[]});continue}
     if(okAll(ps,id)){base.push([id,amt]);continue}
     const why=ps.filter(p=>!okIng(p,id)).map(p=>p.name);
     if(id===r.core)return{fail:id,why};
@@ -20,14 +22,14 @@ function solve(r,ps,used={},maxVar=3){
     if(to){base.push([to,teig?amt*60:amt]);ids.add(to)}
     swaps.push({from:id,to,why});
   }
-  const can=ps.map(p=>r.opts.filter(o=>okIng(p,o)));
+  const fest=ps.map(p=>p.opt&&PRO[p.opt]&&okIng(p,p.opt)?p.opt:null),can=ps.map((p,i)=>fest[i]?[fest[i]]:r.opts.filter(o=>okIng(p,o)));
   const no=can.findIndex(c=>!c.length);if(no>=0)return{fail:'opts',why:[ps[no].name]};
   const n=r.opts.length,pr=ps.map((p,i)=>Object.fromEntries(can[i].map(o=>[o,pref(p,o,used)])));let best=null;
   for(let m=1;m<1<<n;m++){
     const set=r.opts.filter((_,i)=>m>>i&1);let s=0,pick=[];
-    for(let i=0;i<ps.length;i++){const c=can[i].filter(o=>set.includes(o));if(!c.length){pick=null;break}
+    for(let i=0;i<ps.length;i++){if(fest[i]){pick.push(fest[i]);continue}const c=can[i].filter(o=>set.includes(o));if(!c.length){pick=null;break}
       let bo=c[0],bs=-99;for(const o of c){const v=pr[i][o];if(v>bs){bs=v;bo=o}}pick.push(bo);s+=bs}
-    if(!pick)continue;const k=new Set(pick).size;if(k<set.length)continue;
+    if(!pick)continue;const k=new Set(pick).size;if(!fest.some(Boolean)&&k<set.length)continue;
     s-=(k-1)*1+(k>maxVar?100*(k-maxVar):0);
     if(!best||s>best.s)best={s,pick};
   }
@@ -61,12 +63,12 @@ function goalPref(p,o){let v=0;const f=ING[o].u==='Stück'?PRO[o][0]:PRO[o][0]/1
 // Wer isst wann: meals = {f:[Tage], m:[Tage], a:[Tage]}; ältere Profile hatten nur days
 const att=(p,k)=>(p.meals?p.meals[k[1]]||[]:k[1]==='a'?p.days||[0,1,2,3,4,5,6]:[]).includes(+k[0]);
 const recsFor=k=>REC.filter(r=>!!r.f===(k[1]==='f'));
-const eaters=(people,k,slot)=>people.flatMap(p=>{const da=att(p,k)&&!(slot?.out||[]).includes(p.id),m=slot?.mit?.[p.id]||0;return m?[{...p,por:da+m,nimmt:m,da}]:da?[p]:[]});
+const eaters=(people,k,slot)=>people.flatMap(p=>{const da=att(p,k)&&!(slot?.out||[]).includes(p.id),m=slot?.mit?.[p.id]||0;const o=slot?.opt?.[p.id],q=o?{...p,opt:o}:p;return m?[{...q,por:da+m,nimmt:m,da}]:da?[q]:[]});
 const slotKeys=people=>[0,1,2,3,4,5,6].flatMap(d=>['f','m','a'].map(m=>d+m)).filter(k=>people.some(p=>att(p,k)));
 function derive(plan,people,set){const used={},out={};
   for(const k of slotKeys(people)){const s=plan?.slots?.[k],ps=eaters(people,k,s),r=s&&REC.find(r=>r.id===s.r);
     if(!r||!ps.length){out[k]={ps,empty:true};continue}
-    const x=solve(r,ps,used,set.maxVar);if(x.fail){out[k]={ps,r,...x};continue}
+    const x=solve(r,ps,used,set.maxVar,s.tau);if(x.fail){out[k]={ps,r,...x};continue}
     x.groups.forEach(g=>used[g.o]=(used[g.o]||0)+1);out[k]=x}
   return out}
 function need(dv){const m={};for(const k in dv)if(dv[k].groups){const a=amounts(dv[k]);for(const id in a)m[id]=(m[id]||0)+a[id]}return m}
@@ -106,7 +108,7 @@ function reste(dv,items){const q={},pr={};for(const i of items){q[i.id]=i.price?
 // Erster Tag, an dem eine Zutat mit Ablaufdatum gebraucht wird, sofern rechtzeitig
 const wegAm=(dv,id,bis)=>Object.keys(dv).find(k=>+k[0]<=bis&&dv[k].groups&&amounts(dv[k])[id]);
 const restWert=(dv,items)=>reste(dv,items).reduce((s,x)=>s+(x.left?x.wert||.5:0),0);
-function choices(k,plan,people,set){const ps=eaters(people,k,plan?.slots?.[k]);return recsFor(k).map(r=>solve(r,ps,{},set.maxVar)).filter(x=>x&&!x.fail)}
+function choices(k,plan,people,set){const ps=eaters(people,k,{...plan?.slots?.[k],opt:null});return recsFor(k).map(r=>solve(r,ps,{},set.maxVar)).filter(x=>x&&!x.fail)}
 // Bewertungen set.noten[gericht][person]: 2 Liebling, 1 gut, -1 nicht mehr. Ein „nicht mehr" von jemandem, der mitisst, zählt für alle
 const noteFor=(x,n)=>{const v=x.ps.map(p=>n?.[x.r.id]?.[p.id]||0);return v.includes(-1)?-1:v.reduce((a,b)=>a+b,0)/(v.length||1)};
 function generate(old,people,set,only){let best=null;const keys=slotKeys(people),feas={},spar=set.reste!==false,war=set.war||[],weg=Object.entries(set.weg||{}),hat=x=>x.hat??=amounts(x);
@@ -124,10 +126,10 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
     const keep=k=>old?.slots?.[k]&&(only?k!==only:old.slots[k].lock);
     keys.forEach(k=>{if(keep(k))taken.add(old.slots[k].r)});if(only&&old?.slots?.[only])taken.add(old.slots[only].r);
     for(const k of keys){const o=old?.slots?.[k];
-      if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(spar&&last){const x=solve(last,eaters(people,k,o),{},set.maxVar);if(x&&!x.fail)brauch(x,+k[0],1)}continue}
+      if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(spar&&last){const x=solve(last,eaters(people,k,o),{},set.maxVar,o.tau);if(x&&!x.fail)brauch(x,+k[0],1)}continue}
       const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
       slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
-    const p={slots};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
+    const p={slots,...(only&&old?.ok?{ok:true}:{})};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
     if(!best||score>best.score)best={p,score}}
   return best.p}
 
@@ -149,3 +151,9 @@ const guessIng=n=>{const t=n.toLowerCase();return(GUESS.find(([,re])=>re.test(t)
 // Packungsgrösse nur, wenn sie im Artikelnamen steht
 function packSize(n,id){const g=ING[id];if(!g)return'';const t=n.toLowerCase().replace(/,/g,'.');if(g.u==='Stück'){const m=/(\d+)\s*(stk|stück|st\b|er\b)/.exec(t)||/\b(\d+)\s*x/.exec(t);return m?+m[1]:''}
   const m=/(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?)\s*(kg|g|ml|cl|dl|l)\b/.exec(t);if(!m)return'';const f={kg:1000,g:1,ml:1,cl:10,dl:100,l:1000}[m[3]];if((g.u==='g')!==/g$/.test(m[3]))return'';return Math.round((+m[1]||1)*m[2]*f)}
+
+// Vorschläge zum Tauschen einzelner Komponenten: zuerst was zum Gericht vorgesehen ist, dann was in ähnlichen Gerichten vorkommt
+function einlagen(r,p){const ok=o=>okIng(p,o),n={};for(const x of REC)if(!!x.f===!!r.f)for(const o of x.opts)n[o]=(n[o]||0)+(x.carb===r.carb?10:1);
+  return{gut:r.opts.filter(ok).sort((a,b)=>pref(p,b,{})-pref(p,a,{})),mehr:Object.keys(n).filter(o=>!r.opts.includes(o)&&ok(o)).sort((a,b)=>n[b]-n[a])}}
+const TAUSCH=['reis bulgur quinoa couscous polenta gerste risotto spaghetti penne hoernli gfpasta','kartoffeln suesskartoffel'].map(s=>s.split(' '));
+function basisTausch(id,ids,ps){const g=TAUSCH.find(g=>g.includes(id))||(VEG.includes(id)?VEG:[]);return g.filter(i=>i!==id&&ING[i]&&!ids.includes(i)&&okAll(ps,i))}
