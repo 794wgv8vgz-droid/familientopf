@@ -67,7 +67,7 @@ const eaters=(people,k,slot)=>people.flatMap(p=>{const da=att(p,k)&&!(slot?.out|
 const slotKeys=people=>[0,1,2,3,4,5,6].flatMap(d=>['f','m','a'].map(m=>d+m)).filter(k=>people.some(p=>att(p,k)));
 function derive(plan,people,set){const used={},out={};
   for(const k of slotKeys(people)){const s=plan?.slots?.[k],ps=eaters(people,k,s),r=s&&REC.find(r=>r.id===s.r);
-    if(!r||!ps.length){out[k]={ps,empty:true};continue}
+    if(!r||!ps.length){out[k]={ps,empty:true,...(s?.eigen&&ps.length?{eigen:s.eigen}:{})};continue}
     const x=solve(r,ps,used,set.maxVar,s.tau);if(x.fail){out[k]={ps,r,...x};continue}
     x.groups.forEach(g=>used[g.o]=(used[g.o]||0)+1);out[k]=x}
   return out}
@@ -129,7 +129,7 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(spar&&last){const x=solve(last,eaters(people,k,o),{},set.maxVar,o.tau);if(x&&!x.fail)brauch(x,+k[0],1)}continue}
       const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
       slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
-    const p={slots,...(only&&old?.ok?{ok:true}:{})};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
+    const p={slots,...(only&&old?.ok?{ok:true}:{}),...(only&&old?.teil?{teil:true}:{})};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
     if(!best||score>best.score)best={p,score}}
   return best.p}
 
