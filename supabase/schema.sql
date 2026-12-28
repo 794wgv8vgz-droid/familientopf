@@ -7,6 +7,7 @@ revoke all on schema familientopf from public, anon, authenticated;
 create table if not exists familientopf.family (
   id bigint generated always as identity primary key,
   key_hash bytea not null unique,           -- nur der Hash, nie der Schlüssel
+  kurz_hash bytea unique,                   -- zweiter, kurzer Familienlink aus vier Wörtern
   rev bigint not null default 0
 );
 create table if not exists familientopf.doc (
@@ -37,7 +38,7 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('rev', f.rev, 'docs', coalesce((
     select jsonb_agg(jsonb_build_array(d.col, d.id, d.data) order by d.rev)
     from familientopf.doc d where d.family = f.id and d.rev > p_since), '[]'::jsonb))
-  from familientopf.family f where f.key_hash = extensions.digest(p_key, 'sha256')
+  from familientopf.family f where extensions.digest(p_key, 'sha256') in (f.key_hash, f.kurz_hash)
 $$;
 
 -- Einen Eintrag speichern oder (p_data null) löschen.
@@ -46,7 +47,7 @@ language plpgsql security definer set search_path = '' as $$
 declare f bigint; r bigint;
 begin
   update familientopf.family set rev = rev + 1
-    where key_hash = extensions.digest(p_key, 'sha256') returning id, rev into f, r;
+    where extensions.digest(p_key, 'sha256') in (key_hash, kurz_hash) returning id, rev into f, r;
   if f is null then raise exception 'Familie unbekannt' using errcode = '28000'; end if;
   if jsonb_typeof(p_data) = 'null' then p_data := null; end if;
   if p_data is not null and jsonb_typeof(p_data) <> 'object' then raise exception 'Ungültiger Eintrag' using errcode = '22023'; end if;

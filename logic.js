@@ -1,6 +1,6 @@
 // Reine Rechenlogik: keine Oberfläche, keine Speicherung
 const SIZE={S:.65,M:1,L:1.35};
-const DEF={stores:[],custom:[],aisle:{},item:{},mode:'billig',maxTime:0,zeit:{},ziel:[],maxVar:3,budget:0,have:[],prices:{}};
+const DEF={stores:[],custom:[],aisle:{},item:{},mode:'billig',maxTime:0,zeit:{},ziel:[],maxVar:3,budget:0,stil:'einfach',have:[],prices:{}};
 const blocks=p=>new Set([...(DIETS[p.diet]||DIETS.alles)[1],...(p.avoid||[])]);
 const okIng=(p,id)=>{if((p.no||[]).includes(id))return false;const b=blocks(p);return!ING[id].tags.some(t=>b.has(t))};
 const okAll=(ps,id)=>ps.every(p=>okIng(p,id));
@@ -114,13 +114,15 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
   // Packungsgrösse und Preis der frischen Zutaten, damit angebrochene Packungen bevorzugt gebraucht werden
   const PK={};if(spar)for(const i of shop(Object.fromEntries(Object.keys(HALT).map(id=>[id,1])),{...set,have:[]}))PK[i.id]=[i.price?.q||ING[i.id].pack,i.price?.p||1];
   const fr=x=>x.fr??=Object.entries(amounts(x)).filter(([id])=>PK[id]);
+  // Stil: „einfach" plant bekannte Gerichte und an einem Abend der Woche etwas Besonderes
+  const as=keys.filter(k=>k[1]!=='f'),frei=as.length>3?as[Math.random()*as.length|0]:null,st=(r,k)=>{const s=r.stil||0;return set.stil==='bunt'?s*.2:set.stil==='gemischt'?-s*.6:!only&&k===frei?(s?1:-3):s===2?-7:s?-2:0};
   const start=Date.now();for(let t=0;t<(only?(spar?12:1):set.budget?160:spar?80:40);t++){if(t>=20&&Date.now()-start>1200)break;// auf langsamen Handys früher fertig
     const muss=new Map(weg),auf={},brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={};
     const keep=k=>old?.slots?.[k]&&(only?k!==only:old.slots[k].lock);
     keys.forEach(k=>{if(keep(k))taken.add(old.slots[k].r)});if(only&&old?.slots?.[only])taken.add(old.slots[only].r);
     for(const k of keys){const o=old?.slots?.[k];
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(spar&&last){const x=solve(last,eaters(people,k,o),{},set.maxVar);if(x&&!x.fail)brauch(x,+k[0],1)}continue}
-      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const v=x.score+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
+      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const v=x.score+st(x.r,k)+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
       slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
     const p={slots};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
     if(!best||score>best.score)best={p,score}}

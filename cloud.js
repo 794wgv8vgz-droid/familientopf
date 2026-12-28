@@ -1,6 +1,8 @@
 // Gemeinsame Daten über Supabase, gleiche Schnittstelle wie die Claude-Datenbank (collection/onSnapshot, doc/set/delete).
 // Änderungen landen zuerst auf dem Gerät und werden gesendet, sobald Internet da ist.
-const cloudKey=()=>{const m=/[#&]f=([0-9a-f]{40})\b/.exec(location.hash);try{if(m)localStorage.setItem('ft-key',m[1]);return m?.[1]||localStorage.getItem('ft-key')}catch{return m?.[1]||null}};
+// Familienlink: vier Wörter (#apfel-velo-wolke-tanne) oder die lange Form (#f=…)
+const linkKey=t=>(/#([a-z]+(?:-[a-z]+){3})\s*$/.exec(t)||/(?:f=|^)([0-9a-f]{40})\s*$/.exec(t)||/^([a-z]+(?:-[a-z]+){3})$/.exec(t)||[])[1]||null;
+const cloudKey=()=>{const m=linkKey(location.hash);try{if(m)localStorage.setItem('ft-key',m);return m||localStorage.getItem('ft-key')}catch{return m}};
 function cloudDb(key,onState){
   const LS='ft-cloud-'+key.slice(0,8),cols=['people','plans','checks','extras','app'],subs={};
   let st={rev:0,docs:{},out:{}},busy=null,again=false,loaded=false;
