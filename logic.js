@@ -107,8 +107,10 @@ function reste(dv,items){const q={},pr={};for(const i of items){q[i.id]=i.price?
 const wegAm=(dv,id,bis)=>Object.keys(dv).find(k=>+k[0]<=bis&&dv[k].groups&&amounts(dv[k])[id]);
 const restWert=(dv,items)=>reste(dv,items).reduce((s,x)=>s+(x.left?x.wert||.5:0),0);
 function choices(k,plan,people,set){const ps=eaters(people,k,plan?.slots?.[k]);return recsFor(k).map(r=>solve(r,ps,{},set.maxVar)).filter(x=>x&&!x.fail)}
+// Bewertungen set.noten[gericht][person]: 2 Liebling, 1 gut, -1 nicht mehr. Ein „nicht mehr" von jemandem, der mitisst, zählt für alle
+const noteFor=(x,n)=>{const v=x.ps.map(p=>n?.[x.r.id]?.[p.id]||0);return v.includes(-1)?-1:v.reduce((a,b)=>a+b,0)/(v.length||1)};
 function generate(old,people,set,only){let best=null;const keys=slotKeys(people),feas={},spar=set.reste!==false,war=set.war||[],weg=Object.entries(set.weg||{}),hat=x=>x.hat??=amounts(x);
-  keys.forEach(k=>{const c=choices(k,old,people,set);const m=timeFor(set,k),q=m?c.filter(x=>x.r.t<=m):c,f=Math.min(...c.map(x=>x.r.t));const t=q.length?q:c.filter(x=>x.r.t===f);const top=Math.max(...t.map(x=>x.hit));feas[k]=t.filter(x=>x.hit>=top-.001);
+  keys.forEach(k=>{const c0=choices(k,old,people,set),c1=c0.filter(x=>noteFor(x,set.noten)>=0),c=c1.length?c1:c0;const m=timeFor(set,k),q=m?c.filter(x=>x.r.t<=m):c,f=Math.min(...c.map(x=>x.r.t));const t=q.length?q:c.filter(x=>x.r.t===f);const top=Math.max(...t.map(x=>x.hit));feas[k]=t.filter(x=>x.hit>=top-.001);
     // bei sehr wenigen Treffern die nächstbesten dazu, damit nicht jeden Tag dasselbe kommt
     if(feas[k].length<8)feas[k]=[...t].sort((a,b)=>b.hit-a.hit||b.score-a.score).slice(0,8)});
   // Packungsgrösse und Preis der frischen Zutaten, damit angebrochene Packungen bevorzugt gebraucht werden
@@ -117,13 +119,14 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
   // Stil: „einfach" plant bekannte Gerichte und an einem Abend der Woche etwas Besonderes
   const as=keys.filter(k=>k[1]!=='f'),frei=as.length>3?as[Math.random()*as.length|0]:null,st=(r,k)=>{const s=r.stil||0;return set.stil==='bunt'?s*.2:set.stil==='gemischt'?-s*.6:!only&&k===frei?(s?1:-3):s===2?-7:s?-2:0};
   const start=Date.now();for(let t=0;t<(only?(spar?12:1):set.budget?160:spar?80:40);t++){if(t>=20&&Date.now()-start>1200)break;// auf langsamen Handys früher fertig
-    const muss=new Map(weg),auf={},brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={};
+    const muss=new Map(weg),auf={},brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={},lieb=0;// höchstens drei Lieblinge pro Woche bevorzugen, damit es abwechslungsreich bleibt
+    
     const keep=k=>old?.slots?.[k]&&(only?k!==only:old.slots[k].lock);
     keys.forEach(k=>{if(keep(k))taken.add(old.slots[k].r)});if(only&&old?.slots?.[only])taken.add(old.slots[only].r);
     for(const k of keys){const o=old?.slots?.[k];
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(spar&&last){const x=solve(last,eaters(people,k,o),{},set.maxVar);if(x&&!x.fail)brauch(x,+k[0],1)}continue}
-      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const v=x.score+st(x.r,k)+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
-      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
+      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
+      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
     const p={slots};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
     if(!best||score>best.score)best={p,score}}
   return best.p}
