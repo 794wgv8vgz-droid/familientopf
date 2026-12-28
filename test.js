@@ -64,3 +64,12 @@ console.log('Abneigungen: Mahlzeiten',n,'ersetzt',t,'Ziel erreicht',z,'häufigst
 {const al=[0,1,2,3,4,5,6],F=['a','b','c'].map(id=>({id,name:id,diet:id==='c'?'veg':'alles',size:'M',likes:[],avoid:[],no:[],ziel:[],famZiel:['protein'],meals:{f:[],m:[0,1,2,3,4],a:al}})),se={...DEF,stores:['migros','coop']};let zu=0,n=0,rw=0;const W=6;
 for(let w=0;w<W;w++){const d=derive(generate(null,F,se),F,se),z={};for(const k in d){if(!d[k].groups)throw'leer';for(const[t]of teile(d[k]))z[t]=(z[t]||0)+1}n+=Object.keys(z).filter(t=>t[0]==='g').length;zu+=Object.values(z).filter(v=>v>4).length;rw+=restWert(d,shop(need(d),se))}
 console.log('Ausgewogen: Gemüsesorten',(n/W).toFixed(1),'öfter als 4-mal',zu,'Reste CHF',(rw/W).toFixed(1));if(zu>1||n/W<6.5||rw/W>32)throw'Ausgewogen'}
+
+// Vorrat: 5 kg Kartoffeln gekauft, 3 kg gebraucht, nächste Woche sind 2 kg da und kosten nichts mehr
+{const X=(id,n)=>({r:{},base:[[id,n]],ps:[{size:'M'}],groups:[],extras:[]}),f=amounts(X('reis',100)).reis/100,mk=(id,n)=>X(id,n/f),se={...DEF,stores:['denner'],prices:{denner_kartoffeln:{p:6,q:5000}}};
+const d1={'0a':mk('kartoffeln',2000),'4a':mk('kartoffeln',1000)},i1=shop(need(d1,se),se),V=restVorrat(d1,i1,[],[]);if(i1[0].c!==6||V.length!==1||Math.abs(V[0].a-2000)>1||V[0].bis!==14)throw'Vorrat 1 '+JSON.stringify([i1,V]);
+const s2={...se,vorrat:V},d2={'1a':mk('kartoffeln',1500)},n2=need(d2,s2);if(n2.kartoffeln)throw'Vorrat 2';const V2=restVorrat(d2,shop(n2,s2),V,[]);if(Math.abs(V2[0].a-500)>1||V2[0].bis!==7)throw'Vorrat 3 '+JSON.stringify(V2);
+const n3=need({'1a':mk('kartoffeln',800)},{...se,vorrat:V2});if(Math.abs(n3.kartoffeln-300)>1)throw'Vorrat 4';
+const alt=[{id:'sahne',a:100,bis:1}],n4=need({'0a':mk('sahne',50),'3a':mk('sahne',80)},{...se,vorrat:alt});if(Math.abs(n4.sahne-80)>1)throw'Vorrat 5';
+const leer=restVorrat({},[],V2,[]);if(leer[0].bis!==0||restVorrat({},[],restVorrat({},[],leer,[]),[]).length)throw'Vorrat 6';
+const g=generate(null,fam,{...set,vorrat:[{id:'karotte',a:600,bis:5},{id:'feta',a:100,bis:2}]});if(!Object.values(g.slots).some(s=>s.r))throw'Vorrat 7';console.log('Vorrat ok')}

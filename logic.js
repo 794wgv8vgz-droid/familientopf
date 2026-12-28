@@ -84,7 +84,12 @@ function derive(plan,people,set){const used={},out={};
     if(x.hit<1){const y=solve(r,ps,{},set.maxVar,s.tau);if(y.hit>x.hit+.001)x=y}
     x.groups.forEach(g=>used[g.o]=(used[g.o]||0)+1);out[k]=x}
   return out}
-function need(dv){const m={};for(const k in dv)if(dv[k].groups){const a=amounts(dv[k]);for(const id in a)m[id]=(m[id]||0)+a[id]}return m}
+// Vorrat: was aus früheren Wochen noch da ist, [{id,a,bis}], bis = letzter guter Tag, 0 = Montag dieser Woche. Wird tageweise zuerst gebraucht
+function ausVorrat(dv,vor,have=[]){const L=(vor||[]).filter(v=>v.bis>=0&&!have.includes(v.id)).map(v=>({...v})),t={};
+  if(L.length)for(const k of Object.keys(dv).sort((a,b)=>a[0]-b[0]||MT[a[1]]-MT[b[1]])){if(!dv[k].groups)continue;const a=amounts(dv[k]);for(const v of L)if(a[v.id]&&+k[0]<=v.bis&&v.a>0){const n=Math.min(v.a,a[v.id]-(t[k]?.[v.id]||0));v.a-=n;(t[k]??={})[v.id]=(t[k][v.id]||0)+n}}
+  return{t,L}}
+// Was gekauft werden muss: Bedarf minus Vorrat
+function need(dv,set){const m={},{t}=ausVorrat(dv,set?.vorrat,set?.have);for(const k in dv)if(dv[k].groups){const a=amounts(dv[k]);for(const id in a){const n=a[id]-(t[k]?.[id]||0);if(n>a[id]*.02)m[id]=(m[id]||0)+n}}return m}
 // Belegter Preis je Laden: eigener Eintrag vor hinterlegtem Preis; q = Packungsgrösse in der Einheit der Zutat
 const priceOf=(id,s,set)=>s&&((set.prices||{})[s.id+'_'+id]||PRICES[id]?.[s.id])||null;
 const packs=(id,a,q)=>Math.max(1,Math.ceil(a/(q||ING[id].pack)-.04));
@@ -107,12 +112,21 @@ const HALT={sahne:3,milch:3,reiscuisine:3,reisdrink:4,haferdrink:4,joghurt:4,soj
 salat:3,gurke:4,tomaten:5,brokkoli:4,champignon:3,zucchini:5,paprika:5,aubergine:4,lauch:5,avocado:1,blumenkohl:4,kuerbis:5,randen:4,fenchel:5,
 huhn:1,hack:1,rind:1,schwein:1,schenkel:1,wurst:1,cervelat:2,speck:3,schinken:3,salami:5,raeucherlachs:2,tofu:3,raeuchertofu:3,veghack:2,vegwurst:2,falafel:3,hummus:3,
 feta:4,mozzarella:2,halloumi:4,reibekaese:5,kaesescheiben:5,fondue:2,tortelloni:2,gnocchi:2,spaetzli:3,pizzateig:1,blaetterteig:1,kuchenteig:1,broetchen:3,brot:4,fladenbrot:2,wraps:4};
+// Alles andere: ungefähre Haltbarkeit in Tagen ab dem Anbrechen (unsere vorsichtigen Richtwerte)
+const LANG={kartoffeln:21,suesskartoffel:14,karotte:14,zwiebel:28,knoblauch:28,kraut:14,zitrone:14,apfel:21,banane:5,orange:14,ei:14,butter:21,hartkaese:21,apfelmus:7,pesto:7};
+const haelt=id=>HALT[id]??LANG[id]??({T:60,V:180,K:7,G:7}[ING[id].a]||3);
+// Was am Ende der Woche übrig ist: gekaufte Packungen minus Verbrauch, plus nicht gebrauchter Vorrat. Tage danach auf die neue Woche umgerechnet
+function restVorrat(dv,items,vor,have){const{t,L}=ausVorrat(dv,vor,have),out=[...L.filter(v=>v.a>0),...(vor||[]).filter(v=>v.bis<0)];
+  for(const it of items){const Q=it.price?.q||ING[it.id].pack,B=it.n*Q;let s=0,p=0,d=6;for(const k of Object.keys(dv).sort((a,b)=>a[0]-b[0]||MT[a[1]]-MT[b[1]])){if(!dv[k].groups)continue;const n=(amounts(dv[k])[it.id]||0)-(t[k]?.[it.id]||0);if(n<=0)continue;s+=n;const c=Math.ceil(s/Q-.04);if(c>p){p=c;d=+k[0]}}
+    const r=B-s;if(r>Q*.12)out.push({id:it.id,a:r,bis:d+haelt(it.id)})}
+  // älter als eine Woche über der Zeit wird vergessen
+  return out.map(v=>({...v,bis:v.bis-7})).filter(v=>v.bis>=-7&&(ING[v.id].u!=='Stück'||v.a>=.75))}
 const FROST=new Set('huhn hack rind schwein schenkel wurst speck brot broetchen fladenbrot wraps blaetterteig kuchenteig pizzateig reibekaese spaetzli gnocchi tortelloni'.split(' '));
 const MT={f:0,m:1,a:2};
 // Verfolgt offene Packungen durch die Woche: wann geöffnet, wann der Rest gebraucht wird, was am Ende übrig ist
-function reste(dv,items){const q={},pr={};for(const i of items){q[i.id]=i.price?.q||ING[i.id].pack;pr[i.id]=i.price?.p||0}
+function reste(dv,items,vor){const{t:VT}=ausVorrat(dv,vor),q={},pr={};for(const i of items){q[i.id]=i.price?.q||ING[i.id].pack;pr[i.id]=i.price?.p||0}
   const L={};for(const k of Object.keys(dv).sort((a,b)=>a[0]-b[0]||MT[a[1]]-MT[b[1]])){if(!dv[k].groups)continue;const a=amounts(dv[k]);
-    for(const id in a){const h=HALT[id],Q=q[id];if(!h||!Q)continue;const d=+k[0],o=(L[id]??=[]);let n=a[id],c=o.at(-1);
+    for(const id in a){const h=HALT[id],Q=q[id];if(!h||!Q)continue;const d=+k[0],o=(L[id]??=[]);let n=a[id]-(VT[k]?.[id]||0),c=o.at(-1);if(n<=0)continue;
       if(c&&c.left>0&&d-c.d<=h){const t=Math.min(n,c.left);c.left-=t;n-=t;c.uses.push([k,t])}
       // kleine Rundungen wie beim Einkauf: 4 % mehr als eine Packung zählt nicht als neue Packung
       if(n>Q*.04){const p=Math.ceil(n/Q-.04);o.push({d,k,left:Math.max(0,p*Q-n),uses:[[k,n]]})}}}
@@ -120,7 +134,7 @@ function reste(dv,items){const q={},pr={};for(const i of items){q[i.id]=i.price?
   return out.sort((a,b)=>b.wert-a.wert)}
 // Erster Tag, an dem eine Zutat mit Ablaufdatum gebraucht wird, sofern rechtzeitig
 const wegAm=(dv,id,bis)=>Object.keys(dv).find(k=>+k[0]<=bis&&dv[k].groups&&amounts(dv[k])[id]);
-const restWert=(dv,items)=>reste(dv,items).reduce((s,x)=>s+(x.left?x.wert||.5:0),0);
+const restWert=(dv,items,vor)=>reste(dv,items,vor).reduce((s,x)=>s+(x.left?x.wert||.5:0),0);
 function choices(k,plan,people,set){const ps=eaters(people,k,{...plan?.slots?.[k],opt:null});return recsFor(k).map(r=>solve(r,ps,{},set.maxVar)).filter(x=>x&&!x.fail)}
 // Bewertungen set.noten[gericht][person]: 2 Liebling, 1 gut, -1 nicht mehr. Ein „nicht mehr" von jemandem, der mitisst, zählt für alle
 const haupt=x=>x.groups.reduce((a,g)=>g.ps.length>a.ps.length?g:a).o;
@@ -142,15 +156,17 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
   // was schon feststeht, zählt von Anfang an mit, auch spätere Tage
   const fest=keys.filter(k=>k[1]!=='f'&&old?.slots?.[k]&&(only?k!==only:old.slots[k].lock)).map(k=>{const o=old.slots[k],r=REC.find(r=>r.id===o.r),x=r&&solve(r,eaters(people,k,o),{},set.maxVar,o.tau);return x&&!x.fail?[x,+k[0]]:null}).filter(Boolean);
   const start=Date.now();for(let t=0;t<(only?(spar?12:1):set.budget?160:spar?80:40);t++){if(t>=20&&Date.now()-start>1200)break;// auf langsamen Handys früher fertig
-    const muss=new Map(weg),auf={},brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={},z={},lieb=0;// höchstens drei Lieblinge pro Woche bevorzugen, damit es abwechslungsreich bleibt
+    const muss=new Map(weg),auf={},da=new Map((set.vorrat||[]).filter(v=>v.bis>=0&&!HALT[v.id]&&LANG[v.id]).map(v=>[v.id,v.bis])),brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={},z={},lieb=0;// höchstens drei Lieblinge pro Woche bevorzugen, damit es abwechslungsreich bleibt
     
+    // Vorrat aus der letzten Woche: Angebrochenes wird bevorzugt, muss aber nicht vorkommen
+    if(spar)for(const v of set.vorrat||[])if(v.bis>=0&&HALT[v.id])auf[v.id]={d:v.bis-HALT[v.id],left:v.a};
     const keep=k=>old?.slots?.[k]&&(only?k!==only:old.slots[k].lock);
     fest.forEach(([x,d])=>zaehl(x,d,z));keys.forEach(k=>{if(keep(k))taken.add(old.slots[k].r)});if(only&&old?.slots?.[only])taken.add(old.slots[only].r);
     for(const k of keys){const o=old?.slots?.[k];
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(last){const x=solve(last,eaters(people,k,o),{},set.maxVar,o.tau);if(x&&!x.fail&&spar)brauch(x,+k[0],1)}continue}
-      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5-(k[1]==='f'?0:gleich(x,d0,z))+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
-      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;if(k[1]!=='f')zaehl(b,d0,z);cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
-    const p={slots,...(only&&old?.ok?{ok:true}:{}),...(only&&old?.teil?{teil:true}:{})};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it)*1.5;score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
+      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5-(k[1]==='f'?0:gleich(x,d0,z))+(spar?Math.min(2.5,brauch(x,d0)):0)+(da.size?Math.min(1.2,[...da].filter(([i,b])=>d0<=b&&hat(x)[i]).length*.6):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
+      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const i of[...da.keys()])if(hat(b)[i])da.delete(i);for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;if(k[1]!=='f')zaehl(b,d0,z);cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
+    const p={slots,...(only&&old?.ok?{ok:true}:{}),...(only&&old?.teil?{teil:true}:{})};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv,set),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it,set.vorrat)*1.5;score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
     if(!best||score>best.score)best={p,score}}
   return best.p}
 
