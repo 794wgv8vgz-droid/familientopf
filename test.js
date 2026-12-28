@@ -59,3 +59,8 @@ for(const[id]of a.base){const t=basisTausch(id,a.base.map(b=>b[0]),fam)[0];if(!t
 let n=0,t=0,z=0;const h={};for(let i=0;i<5;i++){const d=derive(generate(null,F,se),F,se);for(const k in d){const x=d[k];n++;if(!x.groups)throw'leer '+k;if(x.verlust>=.9)throw'Kern fehlt: '+x.r.n;if(/champignon|pilz|tomate|peperoni|zwiebel/i.test(x.r.n))throw'Name: '+x.r.n;t+=x.swaps.some(w=>w.from!=='bruehe');z+=x.hit>=.79;for(const[id]of x.base)if(!okIng(F[3],id)&&!x.ohne[id]?.includes('j'))throw'bekommt '+id;const e=haupt(x);h[e]=(h[e]||0)+1}}
 const c=choices('0a',null,F,se).find(x=>x.ohne.zwiebel),am=amounts(c),b=c.base.find(b=>b[0]==='zwiebel')[1];if(Math.abs(am.zwiebel-b*3)>.1)throw'Menge separat';
 console.log('Abneigungen: Mahlzeiten',n,'ersetzt',t,'Ziel erreicht',z,'häufigste Einlage',Math.max(...Object.values(h)));if(t>n*.25||z<n*.9||Math.max(...Object.values(h))>n*.4)throw'Abneigungen'}
+
+// Ausgewogene Woche: nichts öfter als nötig, Reste trotzdem brauchen
+{const al=[0,1,2,3,4,5,6],F=['a','b','c'].map(id=>({id,name:id,diet:id==='c'?'veg':'alles',size:'M',likes:[],avoid:[],no:[],ziel:[],famZiel:['protein'],meals:{f:[],m:[0,1,2,3,4],a:al}})),se={...DEF,stores:['migros','coop']};let zu=0,n=0,rw=0;const W=6;
+for(let w=0;w<W;w++){const d=derive(generate(null,F,se),F,se),z={};for(const k in d){if(!d[k].groups)throw'leer';for(const[t]of teile(d[k]))z[t]=(z[t]||0)+1}n+=Object.keys(z).filter(t=>t[0]==='g').length;zu+=Object.values(z).filter(v=>v>4).length;rw+=restWert(d,shop(need(d),se))}
+console.log('Ausgewogen: Gemüsesorten',(n/W).toFixed(1),'öfter als 4-mal',zu,'Reste CHF',(rw/W).toFixed(1));if(zu>1||n/W<6.5||rw/W>32)throw'Ausgewogen'}
