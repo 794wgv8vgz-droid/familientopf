@@ -5,22 +5,33 @@ const blocks=p=>new Set([...(DIETS[p.diet]||DIETS.alles)[1],...(p.avoid||[])]);
 const okIng=(p,id)=>{if((p.no||[]).includes(id))return false;const b=blocks(p);return!ING[id].tags.some(t=>b.has(t))};
 const okAll=(ps,id)=>ps.every(p=>okIng(p,id));
 function pref(p,o,used){const t=ING[o].tags,l=p.likes||[];return(t.some(x=>l.includes(x))?2:0)+(p.diet==='alles'&&(t.includes('fleisch')||t.includes('fisch'))?.6:0)-.5*(used[o]||0)+goalPref(p,o)}
+// Hier ist der Ersatz praktisch gleichwertig
+const GLEICH=new Set('spaghetti penne hoernli mie sojasauce sahne milch butter paniermehl bruehe zitrone'.split(' '));
 // Eine gemeinsame Basis finden und die wenigsten Extra-Pfannen, mit denen alle etwas bekommen
+// Gemüse, das nur einzelne nicht essen, bleibt für die anderen drin und wird separat gemacht. In Suppen und Eintöpfen geht das nur mit Zwiebeln und Knoblauch
+const einTopf=r=>r.carb==='suppe'||/suppe|eintopf|curry|topf\b|gumbo|gulasch|chili|dal\b/i.test(r.n);
+const separat=(r,id)=>id==='zwiebel'||id==='knoblauch'||ING[id].a==='G'&&!ING[id].tags.includes('kartoffel')&&id!=='zitrone'&&!einTopf(r);
+// Wovon ein Gericht lebt: was im Namen steht oder mindestens 30 % des Gemüses ausmacht. Fehlt das jemandem, passt das Gericht nicht
+const IMNAMEN={champignon:/pilz|champign|stroganoff/i,tomaten:/tomat|pizza|shakshuka|caprese/i,passata:/tomat|bolognes|rag[uù]|pizza/i,paprika:/peperoni|fajita|ratatouille/i,karotte:/rüebli/i,kraut:/kabis|kohl|coleslaw/i,zwiebel:/zwiebel/i,lauch:/lauch/i};
+const wichtig=(r,id)=>{const w=r.wi??={};if(id in w)return w[id];const st=ING[id].n.toLowerCase().split(/[ ,(]/)[0].slice(0,6);if((IMNAMEN[id]||{test:t=>t.toLowerCase().includes(st)}).test(r.n))return w[id]=true;
+  if(id==='zwiebel'||id==='knoblauch'||ING[id].a!=='G'||ING[id].tags.includes('kartoffel'))return w[id]=false;const g=r.base.filter(([i])=>ING[i].a==='G'&&!ING[i].tags.includes('kartoffel')&&i!=='zwiebel'&&i!=='knoblauch'),s=g.reduce((t,b)=>t+b[1],0);return w[id]=g.find(b=>b[0]===id)?.[1]/s>=.3};
 // p.opt = von Hand gewählte Einlage dieser Person, tau = getauschte Zutaten der gemeinsamen Basis {alt:neu}
 function solve(r,ps,used={},maxVar=3,tau={}){
   if(!ps.length)return null;
-  const base=[],swaps=[],ids=new Set(r.base.map(b=>b[0]));
+  const ohne={};let verlust=0;const base=[],swaps=[],ids=new Set(r.base.map(b=>b[0]));
   for(const[id,amt]of r.base){
     const tz=tau?.[id];if(tz&&ING[tz]&&!ids.has(tz)&&okAll(ps,tz)){base.push([tz,amt]);ids.add(tz);swaps.push({from:id,to:tz,why:[]});continue}
     if(okAll(ps,id)){base.push([id,amt]);continue}
     const why=ps.filter(p=>!okIng(p,id)).map(p=>p.name);
     if(id===r.core)return{fail:id,why};
+    if(wichtig(r,id)&&!GLEICH.has(id))verlust+=1;
+    if(why.length*2<=ps.length&&separat(r,id)){ohne[id]=ps.filter(p=>!okIng(p,id)).map(p=>p.id);base.push([id,amt]);verlust+=id==='zwiebel'||id==='knoblauch'?.02:.08*why.length;continue}
     // Im Teig ersetzt Apfelmus das Ei (60 g je Ei), sonst gibt es dafür keinen Ersatz
     const teig=id==='ei'&&ids.has('mehl');const cand=teig?['apfelmus']:SUB[id]||(ING[id].a==='G'&&!ING[id].tags.includes('kartoffel')&&ING[id].u==='g'?VEG.filter(v=>!ids.has(v)):[]);
     const to=cand.find(c=>c===null||okAll(ps,c));
     if(to===undefined)return{fail:id,why};
     if(to){base.push([to,teig?amt*60:amt]);ids.add(to)}
-    swaps.push({from:id,to,why});
+    if(!GLEICH.has(id))verlust+=id==='zwiebel'||id==='knoblauch'?.06:.3;swaps.push({from:id,to,why});
   }
   const fest=ps.map(p=>p.opt&&PRO[p.opt]&&okIng(p,p.opt)?p.opt:null),can=ps.map((p,i)=>fest[i]?[fest[i]]:r.opts.filter(o=>okIng(p,o)));
   const no=can.findIndex(c=>!c.length);if(no>=0)return{fail:'opts',why:[ps[no].name]};
@@ -36,7 +47,7 @@ function solve(r,ps,used={},maxVar=3,tau={}){
   const groups=[];ps.forEach((p,i)=>{const o=best.pick[i];let g=groups.find(g=>g.o===o);if(!g)groups.push(g={o,ps:[]});g.ps.push(p)});
   const extras=r.ex.map(([id,amt])=>({id,amt,ps:ps.filter(p=>okIng(p,id)),not:ps.filter(p=>!okIng(p,id))})).filter(e=>e.ps.length);
   const carbLike=ps.filter(p=>(p.likes||[]).includes(r.carb)).length;
-  const x={r,base,swaps,groups,extras,ps,score:(best.s+carbLike*1.2)/ps.length};x.hit=1;if(ps.some(p=>goalsOf(p).length)){x.hit=hitShare(x);x.score+=6*x.hit}return x;
+  const x={r,base,swaps,ohne,verlust,groups,extras,ps,score:(best.s+carbLike*1.2)/ps.length-Math.min(verlust,1)*8};x.hit=1;if(ps.some(p=>goalsOf(p).length)){x.hit=hitShare(x);x.score+=6*x.hit}return x;
 }
 // por = Portionen für diese Person: 1 beim Essen, dazu was sie für morgen mitnimmt
 const size=p=>(SIZE[p.size]||1)*(p.por??1);
@@ -46,12 +57,12 @@ const STARCH=new Set('reis risotto spaghetti penne gfpasta mie reisnudeln gnocch
 const baseF=(p,id)=>{const z=goalsOf(p);return STARCH.has(id)?(z.includes('carb')?.35:z.includes('leicht')?.7:z.includes('protein')?.8:1):VEG.includes(id)&&(z.includes('carb')||z.includes('leicht'))?1.3:1};
 const optF=p=>{const z=goalsOf(p);return z.includes('protein')?1.5:z.includes('carb')?1.25:1};
 const oilF=p=>goalsOf(p).includes('leicht')?.5:1;
-const baseA=(x,id,a)=>a*x.ps.reduce((s,p)=>s+size(p)*baseF(p,id),0),optA=g=>PRO[g.o][0]*g.ps.reduce((s,p)=>s+size(p)*optF(p),0);
+const isst=(x,p,id)=>!x.ohne?.[id]?.includes(p.id),baseA=(x,id,a)=>a*x.ps.reduce((s,p)=>s+(isst(x,p,id)?size(p)*baseF(p,id):0),0),optA=g=>PRO[g.o][0]*g.ps.reduce((s,p)=>s+size(p)*optF(p),0);
 function amounts(x){const m={};const add=(id,a)=>m[id]=(m[id]||0)+a;
   x.base.forEach(([id,a])=>add(id,baseA(x,id,a)));x.groups.forEach(g=>add(g.o,optA(g)));x.extras.forEach(e=>add(e.id,e.amt*sum(e.ps)));return m}
 // Nährwerte einer Portion [kcal, Protein, Kohlenhydrate, Fett]; Hauptgerichte mit 10 ml Öl
 function nutr(x,p){const t=x.r.f?[0,0,0,0]:[90*oilF(p),0,0,10*oilF(p)],add=(id,a)=>{const f=ING[id].u==='Stück'?a:a/100;for(let i=0;i<4;i++)t[i]+=NW[id][i]*f};
-  x.base.forEach(([id,a])=>add(id,a*baseF(p,id)));const g=x.groups.find(g=>g.ps.includes(p));add(g.o,PRO[g.o][0]*optF(p));x.extras.forEach(e=>{if(e.ps.includes(p))add(e.id,e.amt)});return t.map(v=>v*(SIZE[p.size]||1))}
+  x.base.forEach(([id,a])=>isst(x,p,id)&&add(id,a*baseF(p,id)));const g=x.groups.find(g=>g.ps.includes(p));add(g.o,PRO[g.o][0]*optF(p));x.extras.forEach(e=>{if(e.ps.includes(p))add(e.id,e.amt)});return t.map(v=>v*(SIZE[p.size]||1))}
 const kcal=(x,p)=>Math.round(nutr(x,p)[0]/10)*10;
 // Ziele: Protein ab 20 % der Energie (Schwelle für „proteinreich“ im Lebensmittelrecht); die anderen Grenzen sind unsere, je normale Portion
 const ZIELE={protein:['Proteinreich','mindestens 20 % der Kalorien aus Protein'],leicht:['Kalorienarm','höchstens 550 kcal, beim Frühstück 350'],carb:['Wenig Kohlenhydrate','höchstens 45 g, beim Frühstück 30 g']};
@@ -68,7 +79,9 @@ const slotKeys=people=>[0,1,2,3,4,5,6].flatMap(d=>['f','m','a'].map(m=>d+m)).fil
 function derive(plan,people,set){const used={},out={};
   for(const k of slotKeys(people)){const s=plan?.slots?.[k],ps=eaters(people,k,s),r=s&&REC.find(r=>r.id===s.r);
     if(!r||!ps.length){out[k]={ps,empty:true,...(s?.eigen&&ps.length?{eigen:s.eigen}:{})};continue}
-    const x=solve(r,ps,used,set.maxVar,s.tau);if(x.fail){out[k]={ps,r,...x};continue}
+    let x=solve(r,ps,used,set.maxVar,s.tau);if(x.fail){out[k]={ps,r,...x};continue}
+    // Abwechslung bei den Einlagen nur, wenn die Nährwertziele dabei gleich gut erreicht werden
+    if(x.hit<1){const y=solve(r,ps,{},set.maxVar,s.tau);if(y.hit>x.hit+.001)x=y}
     x.groups.forEach(g=>used[g.o]=(used[g.o]||0)+1);out[k]=x}
   return out}
 function need(dv){const m={};for(const k in dv)if(dv[k].groups){const a=amounts(dv[k]);for(const id in a)m[id]=(m[id]||0)+a[id]}return m}
@@ -110,9 +123,10 @@ const wegAm=(dv,id,bis)=>Object.keys(dv).find(k=>+k[0]<=bis&&dv[k].groups&&amoun
 const restWert=(dv,items)=>reste(dv,items).reduce((s,x)=>s+(x.left?x.wert||.5:0),0);
 function choices(k,plan,people,set){const ps=eaters(people,k,{...plan?.slots?.[k],opt:null});return recsFor(k).map(r=>solve(r,ps,{},set.maxVar)).filter(x=>x&&!x.fail)}
 // Bewertungen set.noten[gericht][person]: 2 Liebling, 1 gut, -1 nicht mehr. Ein „nicht mehr" von jemandem, der mitisst, zählt für alle
+const haupt=x=>x.groups.reduce((a,g)=>g.ps.length>a.ps.length?g:a).o;
 const noteFor=(x,n)=>{const v=x.ps.map(p=>n?.[x.r.id]?.[p.id]||0);return v.includes(-1)?-1:v.reduce((a,b)=>a+b,0)/(v.length||1)};
 function generate(old,people,set,only){let best=null;const keys=slotKeys(people),feas={},spar=set.reste!==false,war=set.war||[],weg=Object.entries(set.weg||{}),hat=x=>x.hat??=amounts(x);
-  keys.forEach(k=>{const c0=choices(k,old,people,set),c1=c0.filter(x=>noteFor(x,set.noten)>=0),c=c1.length?c1:c0;const m=timeFor(set,k),q=m?c.filter(x=>x.r.t<=m):c,f=Math.min(...c.map(x=>x.r.t));const t=q.length?q:c.filter(x=>x.r.t===f);const top=Math.max(...t.map(x=>x.hit));feas[k]=t.filter(x=>x.hit>=top-.001);
+  keys.forEach(k=>{const c0=choices(k,old,people,set),c1=c0.filter(x=>noteFor(x,set.noten)>=0),c2=c1.length?c1:c0,c3=c2.filter(x=>x.verlust<.9),c=c3.length>=8?c3:c2;const m=timeFor(set,k),q=m?c.filter(x=>x.r.t<=m):c,f=Math.min(...c.map(x=>x.r.t));const t=q.length?q:c.filter(x=>x.r.t===f);const top=Math.max(...t.map(x=>x.hit));feas[k]=t.filter(x=>x.hit>=top-.21);
     // bei sehr wenigen Treffern die nächstbesten dazu, damit nicht jeden Tag dasselbe kommt
     if(feas[k].length<8)feas[k]=[...t].sort((a,b)=>b.hit-a.hit||b.score-a.score).slice(0,8)});
   // Packungsgrösse und Preis der frischen Zutaten, damit angebrochene Packungen bevorzugt gebraucht werden
@@ -121,14 +135,14 @@ function generate(old,people,set,only){let best=null;const keys=slotKeys(people)
   // Stil: „einfach" plant bekannte Gerichte und an einem Abend der Woche etwas Besonderes
   const as=keys.filter(k=>k[1]!=='f'),frei=as.length>3?as[Math.random()*as.length|0]:null,st=(r,k)=>{const s=r.stil||0;return set.stil==='bunt'?s*.2:set.stil==='gemischt'?-s*.6:!only&&k===frei?(s?1:-3):s===2?-7:s?-2:0};
   const start=Date.now();for(let t=0;t<(only?(spar?12:1):set.budget?160:spar?80:40);t++){if(t>=20&&Date.now()-start>1200)break;// auf langsamen Handys früher fertig
-    const muss=new Map(weg),auf={},brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={},lieb=0;// höchstens drei Lieblinge pro Woche bevorzugen, damit es abwechslungsreich bleibt
+    const muss=new Map(weg),auf={},brauch=(x,d,tun)=>{let v=0;for(const[id,a]of fr(x)){const[Q,p]=PK[id],o=auf[id],da=o&&d-o.d<=HALT[id]?o.left:0,g=Math.min(a,da),n=a-g,neu=n>Q*.04?Math.ceil(n/Q-.04)*Q-n:0;v+=g/Q*p;if(tun){if(g)o.left-=g;if(neu||n>Q*.04)auf[id]={d,left:neu}}}return v};const slots={},taken=new Set();let score=0,last=null,cu={},ei={},lieb=0;// höchstens drei Lieblinge pro Woche bevorzugen, damit es abwechslungsreich bleibt
     
     const keep=k=>old?.slots?.[k]&&(only?k!==only:old.slots[k].lock);
     keys.forEach(k=>{if(keep(k))taken.add(old.slots[k].r)});if(only&&old?.slots?.[only])taken.add(old.slots[only].r);
     for(const k of keys){const o=old?.slots?.[k];
       if(keep(k)){slots[k]={...o};last=REC.find(r=>r.id===o.r);if(spar&&last){const x=solve(last,eaters(people,k,o),{},set.maxVar,o.tau);if(x&&!x.fail)brauch(x,+k[0],1)}continue}
-      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
-      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
+      const d0=+k[0];let b=null,bs=-1e9;for(const x of feas[k]){const n0=noteFor(x,set.noten),no=n0>=1&&lieb>=3?0:n0,v=x.score+(no>=1&&st(x.r,k)<0?0:st(x.r,k))+no*3+Math.random()*2-(x.r.f?x.r.t/12:0)-(taken.has(x.r.id)?20:0)-(last&&last.carb===x.r.carb?2.5:0)-(cu[x.r.cui]||0)*.5-(k[1]==='f'?0:(ei[haupt(x)]||0)*.9+(ei.d===haupt(x)?1.2:0))+(spar?Math.min(2.5,brauch(x,d0)):0)-(war.includes(x.r.id)?5:0)+(muss.size?[...muss].filter(([i,b])=>d0<=b&&hat(x)[i]).length*6:0);if(v>bs){bs=v;b=x}}
+      slots[k]={r:b?b.r.id:null,out:o?.out||[],...(o?.mit?{mit:o.mit}:{}),...(o?.dazu?{dazu:o.dazu}:{})};if(b){for(const[i,z]of muss)if(d0<=z&&hat(b)[i])muss.delete(i);if(spar)brauch(b,d0,1);score+=bs;if(noteFor(b,set.noten)>=1)lieb++;taken.add(b.r.id);last=b.r;if(k[1]!=='f'){const e=haupt(b);ei[e]=(ei[e]||0)+1;ei.d=e}cu[b.r.cui]=(cu[b.r.cui]||0)+1}}
     const p={slots,...(only&&old?.ok?{ok:true}:{}),...(only&&old?.teil?{teil:true}:{})};if(set.budget||spar||weg.length){const dv=derive(p,people,set),it=shop(need(dv),set);if(set.budget)score-=Math.max(0,it.reduce((a,i)=>a+i.c,0)-set.budget)*2.5;if(spar)score-=restWert(dv,it);score-=weg.filter(([i,b])=>!wegAm(dv,i,b)).length*12}
     if(!best||score>best.score)best={p,score}}
   return best.p}
