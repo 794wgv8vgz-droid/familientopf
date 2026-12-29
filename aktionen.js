@@ -1,5 +1,5 @@
 // Aktionen von Denner und Lidl, gelesen von den Aktionsseiten. p Aktionspreis, alt Normalpreis, q Menge, gültig von/bis
-const AKTION={"stand":"2026-12-28","items":[{"s":"lidlch","id":"apfel","p":2.19,"alt":2.79,"q":1000,"n":"QUALITÉ SUISSE Schweizer Apfel rot","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/qualite-suisse-schweizer-apfel-rot/p10063937"},
+const AKTION={"stand":"2026-12-29","items":[{"s":"lidlch","id":"apfel","p":2.19,"alt":2.79,"q":1000,"n":"QUALITÉ SUISSE Schweizer Apfel rot","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/qualite-suisse-schweizer-apfel-rot/p10063937"},
 {"s":"lidlch","id":"kaesescheiben","p":2.45,"alt":2.95,"q":400,"n":"MILBONA Edamer Scheiben","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/milbona-edamer-scheiben/p10063952"},
 {"s":"lidlch","id":"karotte","p":1.59,"alt":2.39,"q":500,"n":"Schweizer Bio Rüebli Mix","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/schweizer-bio-rueebli-mix/p10063934"},
 {"s":"lidlch","id":"kokosmilch","p":1.89,"alt":2.49,"q":250,"n":"REAL THAI Kokosnussmilch","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/real-thai-kokosnussmilch/p10063956"},
@@ -21,6 +21,7 @@ const AKTION={"stand":"2026-12-28","items":[{"s":"lidlch","id":"apfel","p":2.19,
 {"s":"lidlch","id":"raeucherlachs","p":3.49,"alt":4.49,"q":100,"n":"NAUTICA Bio Räucherlachs","von":"2026-12-30","bis":"2027-01-06","u":"https://www.lidl.ch/p/de-CH/nautica-bio-raeucherlachs/p10064191"},
 {"s":"lidlch","id":"roesti","p":1.95,"alt":2.19,"q":750,"n":"QUALITÉ SUISSE Rösti Original","von":"2026-12-30","bis":"2027-01-06","u":"https://www.lidl.ch/p/de-CH/qualite-suisse-roesti-original/p10064195"},
 {"s":"lidlch","id":"salat","p":1.89,"alt":2.49,"q":200,"n":"Salatherzen Little Gem","von":"2026-12-30","bis":"2027-01-06","u":"https://www.lidl.ch/p/de-CH/salatherzen-little-gem/p10064154"},
+{"s":"denner","id":"thunfisch","p":6.3,"alt":7.9,"q":480,"n":"Denner Thon Weiss","von":"2026-12-31","bis":"2027-01-06","u":"https://www.denner.ch/de/aktionen/denner-thon-weiss~p1135286"},
 {"s":"lidlch","id":"thunfisch","p":1.45,"alt":1.85,"q":156,"n":"NIXE MSC Thunfisch Skipjack","von":"2026-12-30","bis":"2027-01-06","u":"https://www.lidl.ch/p/de-CH/nixe-msc-thunfisch-skipjack/p10064192"},
 {"s":"denner","id":"tomaten","p":2.35,"alt":2.95,"q":1000,"n":"Rispentomaten","von":"2026-12-31","bis":"2027-01-06","u":"https://www.denner.ch/de/aktionen/rispentomaten~p1006258"},
 {"s":"lidlch","id":"tomaten","p":1.99,"alt":2.95,"q":500,"n":"Tomaten Mix","von":"2026-12-30","bis":"2027-01-06","u":"https://www.lidl.ch/p/de-CH/tomaten-mix/p10064148"}]};
