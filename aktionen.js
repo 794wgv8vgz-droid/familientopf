@@ -1,5 +1,5 @@
 // Aktionen von Denner und Lidl, gelesen von den Aktionsseiten. p Aktionspreis, alt Normalpreis, q Menge, gültig von/bis
-const AKTION={"stand":"2026-12-31","items":[{"s":"lidlch","id":"apfel","p":2.19,"alt":2.79,"q":1000,"n":"QUALITÉ SUISSE Schweizer Apfel rot","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/qualite-suisse-schweizer-apfel-rot/p10063937"},
+const AKTION={"stand":"2027-01-01","items":[{"s":"lidlch","id":"apfel","p":2.19,"alt":2.79,"q":1000,"n":"QUALITÉ SUISSE Schweizer Apfel rot","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/qualite-suisse-schweizer-apfel-rot/p10063937"},
 {"s":"lidlch","id":"kaesescheiben","p":2.45,"alt":2.95,"q":400,"n":"MILBONA Edamer Scheiben","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/milbona-edamer-scheiben/p10063952"},
 {"s":"lidlch","id":"karotte","p":1.59,"alt":2.39,"q":500,"n":"Schweizer Bio Rüebli Mix","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/schweizer-bio-rueebli-mix/p10063934"},
 {"s":"lidlch","id":"kokosmilch","p":1.89,"alt":2.49,"q":250,"n":"REAL THAI Kokosnussmilch","von":"2026-12-23","bis":"2026-12-29","u":"https://www.lidl.ch/p/de-CH/real-thai-kokosnussmilch/p10063956"},
